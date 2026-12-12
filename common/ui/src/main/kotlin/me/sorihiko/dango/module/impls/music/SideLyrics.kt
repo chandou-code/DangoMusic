@@ -35,6 +35,8 @@ internal class SideLyrics {
         val inertia: Boolean,
         /** 每句下面显示翻译（跟 3D 歌词的翻译开关走） */
         val translation: Boolean,
+        /** 同一时间一起出现的第二条字幕（ASMR 双人对话那种）：和 3D 歌词一样，不看翻译开关，总是显示 */
+        val second: Boolean,
         /** 配色：[COCKPIT_COVER] / [COCKPIT_CUSTOM] / [COCKPIT_GRADIENT] / [COCKPIT_RAINBOW] / [COCKPIT_AURORA] */
         val colors: Int,
         /** 选"自定义颜色"时用的颜色（0xRRGGBB） */
@@ -182,7 +184,7 @@ internal class SideLyrics {
         val k = min(platform.windowWidth / 1280f, platform.windowHeight / 800f).coerceAtLeast(0.5f)
         val lw = platform.windowWidth / k
         val lh = platform.windowHeight / k
-        val rowH = if (s.translation) ROW_H_TRANSLATED else ROW_H
+        val rowH = if (s.translation || (s.second && f.lines.any { it.second != null })) ROW_H_TRANSLATED else ROW_H
         alignRight = s.right
         val w = WIDTH.coerceAtMost(lw * 0.45f)
         val h = (VISIBLE_ROWS * rowH).coerceAtMost(lh - 16f)
@@ -234,6 +236,11 @@ internal class SideLyrics {
         }
     }
 
+    /** 这一句下面要画的小字：优先"同一时间的第二条字幕"（不看翻译开关），没有才用翻译（看开关） */
+    private fun subLine(line: LyricLine, s: Settings): String? =
+        line.second?.takeIf { s.second && it.isNotBlank() }
+            ?: if (s.translation) line.translation?.takeIf { it.isNotBlank() } else null
+
     private fun drawRows(f: Frame, s: Settings, area: LayoutBounds, center: Float, rowH: Float, c: FloatArray) {
         val rows = f.lines.size
         val half = VISIBLE_ROWS / 2f
@@ -262,7 +269,7 @@ internal class SideLyrics {
                 continue
             }
             val line = f.lines[r - 1]
-            val tr = if (s.translation) line.translation?.takeIf { it.isNotBlank() } else null
+            val tr = subLine(line, s)
             val size = OTHER_SIZE + (CURRENT_SIZE - OTHER_SIZE) * emph
             // 太长的句子折成几行（最多 MAX_LINES 行，还放不下才在最后一行末尾截成 "..."）。
             // 按最大字号折：滚动时字号在变，折出来的行不跟着跳
@@ -311,14 +318,14 @@ internal class SideLyrics {
      */
     private fun layoutRows(f: Frame, s: Settings, width: Float, rowH: Float): FloatArray {
         val n = f.lines.size + 1
-        val key = "${f.key}|${System.identityHashCode(f.lines)}|$n|${s.translation}|${width.toBits()}|${rowH.toBits()}"
+        val key = "${f.key}|${System.identityHashCode(f.lines)}|$n|${s.translation}|${s.second}|${width.toBits()}|${rowH.toBits()}"
         if (key == centersKey && centers.size == n) return centers
         val c = FloatArray(n)
         var prevH = rowH
         for (r in 1 until n) {
             val line = f.lines[r - 1]
             val main = wrap(line.text, width, CURRENT_SIZE, MAX_LINES).size
-            val tr = if (s.translation) line.translation?.takeIf { it.isNotBlank() } else null
+            val tr = subLine(line, s)
             val trn = if (tr != null) wrap(tr, width, TRANSLATION_SIZE, MAX_TRANSLATION_LINES).size else 1
             val h = rowH + (main - 1) * CURRENT_SIZE * LINE_GAP + (trn - 1) * TRANSLATION_SIZE * LINE_GAP
             c[r] = c[r - 1] + (prevH + h) / 2f

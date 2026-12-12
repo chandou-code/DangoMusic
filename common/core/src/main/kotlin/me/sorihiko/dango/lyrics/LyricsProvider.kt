@@ -14,8 +14,16 @@ class LyricWord(val startMs: Long, val durMs: Long, val text: String)
 /**
  * @param words 逐字歌词（网易云 yrc、QQ 音乐 QRC、酷狗 KRC）里这一句的每个字 / 词的时间；普通 LRC 歌词为 null
  * @param translation 这一句的翻译（音乐平台提供的，没有就是 null）
+ * @param second 和这一句同一时间出现的**第二条字幕**：ASMR 音声里两个人同时说话、
+ *   或者 LRC 里带了两行同时的字幕。它不算翻译 —— 不受 Translation 开关控制，总是和正文一起显示
  */
-class LyricLine(val timeMs: Long, val text: String, val words: List<LyricWord>? = null, val translation: String? = null)
+class LyricLine(
+    val timeMs: Long,
+    val text: String,
+    val words: List<LyricWord>? = null,
+    val translation: String? = null,
+    val second: String? = null,
+)
 
 class Lyrics(rawLines: List<LyricLine>, val sourceName: String) {
     /** 去掉"纯音乐，请欣赏"这类提示（网易云给没歌词的歌塞的一句话） */
@@ -101,8 +109,8 @@ object LyricSplit {
     fun split(lines: List<LyricLine>): List<LyricLine> {
         val out = ArrayList<LyricLine>(lines.size)
         for ((li, line) in lines.withIndex()) {
-            // 带翻译的句子不拆：翻译是对着整句的
-            if (line.translation != null) {
+            // 带翻译 / 带第二条字幕的句子不拆：它们是对着整句的
+            if (line.translation != null || line.second != null) {
                 out += line
                 continue
             }
@@ -296,6 +304,31 @@ object LyricsProvider {
     internal fun isRealTranslation(text: String): Boolean {
         val t = text.trim()
         return t.isNotEmpty() && t != "//" && t.any { it.isLetterOrDigit() }
+    }
+
+    /**
+     * 把"同一时间出现的第二行"整理成 [LyricLine.second]。
+     *
+     * 播放器（MusicPlayer2）读到的 LRC 里，两个人同时说话时是两行同一个时间标签，
+     * 它会把后一行存进 translate 字段 —— 那是第二条字幕，不是翻译，所以这里挪到 second，
+     * 让 [Lyrics] 那边不受 Translation 开关影响地一起显示（和播放器的歌词板一致）。
+     * 另外，万一有一对同一个时间标签没被播放器合并，也在这里并成一句，免得后一句被前一句顶掉。
+     */
+    fun secondSubtitles(lines: List<LyricLine>): List<LyricLine> {
+        val out = ArrayList<LyricLine>(lines.size)
+        var i = 0
+        while (i < lines.size) {
+            val line = lines[i]
+            var second = line.translation
+            var j = i + 1
+            while (j < lines.size && lines[j].timeMs == line.timeMs && lines[j].translation == null) {
+                second = if (second == null) lines[j].text else second + " " + lines[j].text
+                j++
+            }
+            out += if (second == null) line else LyricLine(line.timeMs, line.text, line.words, null, second)
+            i = j
+        }
+        return out
     }
 
     private fun lyricField(o: JsonObject, key: String): String? {

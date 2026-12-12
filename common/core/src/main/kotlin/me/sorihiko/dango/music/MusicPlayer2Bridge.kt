@@ -77,7 +77,8 @@ object MusicPlayer2Bridge {
         val lines = LyricsProvider.parseLrc(text)
         if (lines.isEmpty()) return null
         val trans = if (lrcTrans.isBlank()) emptyList() else LyricsProvider.parseLrc(lrcTrans)
-        return Lyrics(LyricsProvider.withTranslation(lines, trans), "MusicPlayer2")
+        // 播放器把"同一时间的第二行"放进 translate：当成第二条字幕，不管 Translation 开关都显示
+        return Lyrics(LyricsProvider.secondSubtitles(LyricsProvider.withTranslation(lines, trans)), "MusicPlayer2")
     }
 
     // ---------------------------------------------------------------- 控制

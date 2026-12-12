@@ -53,6 +53,9 @@ private const val NIGHT_SKY_DARKEN = 4
 /** 翻译的字号是原文的多少 */
 private const val TRANSLATION_SCALE = 0.72f
 
+/** 同一时间一起出现的第二条字幕（ASMR 双人对话那种）比翻译大一点，念起来和正文是一个分量 */
+private const val SECOND_SCALE = 0.8f
+
 /** 翻译按多宽换行（原文是 200；字小了，按画出来差不多宽算） */
 private const val TRANSLATION_WRAP = 270
 
@@ -244,6 +247,8 @@ class LyricsModule : Module() {
         var fadeStartNanos = 0L
         /** 这一句的翻译（已经按宽度换好行；没有就是空的），画在原文下面 */
         var translation: List<String> = emptyList()
+        /** [translation] 里装的是"同一时间的第二条字幕"：不看 Translation 开关，总是画 */
+        var secondSub: Boolean = false
         /** Stay on screen 往回拉时的角速度（度 / 秒），用弹簧算，起步和停下都是平滑的 */
         var vYaw = 0.0
         var vPitch = 0.0
@@ -528,6 +533,7 @@ class LyricsModule : Module() {
             glass = cockpitGlass.get(),
             inertia = cockpitInertia.get(),
             translation = translation.get(),
+            second = true,
             colors = cockpitColors.value,
             color = cockpitColor.value,
             tint = cockpitTint.value,
@@ -616,9 +622,16 @@ class LyricsModule : Module() {
         val lineDur = (nextMs - startMs).coerceAtLeast(400L)
         val reveal = min((chars * 55L).coerceAtLeast(250L), (lineDur * 0.6).toLong())
 
-        val tr = if (translation.get()) line.translation?.let { wrap(it, TRANSLATION_WRAP) } ?: emptyList() else emptyList()
+        // 同一时间一起出现的第二条字幕（两个人同时说话 / 双行字幕）：和歌词板一样，
+        // 不管 Translation 开关都跟着这一句一起出来；没有第二条才轮到翻译（翻译仍然看开关）
+        val second = line.second?.takeIf { it.isNotBlank() }
+        val sub = if (second != null || translation.get()) {
+            (second ?: line.translation)?.let { wrap(it, TRANSLATION_WRAP) } ?: emptyList()
+        } else emptyList()
+        val forced = second != null
         val player = DangoClient.platform.player
-        if (player == null) return Floating(lines, startMs, reveal, 0.0, 0.0, 0.0, 0f, 0f, ct).also { it.translation = tr }
+        if (player == null) return Floating(lines, startMs, reveal, 0.0, 0.0, 0.0, 0f, 0f, ct)
+            .also { it.translation = sub; it.secondSub = forced }
         val yaw = player.yaw + (random.nextFloat() * 2f - 1f) * spread.value
         val d = distance.value.toDouble()
         var pitch = (player.pitch - 3f - random.nextFloat() * 10f).coerceIn(-60f, 30f)
@@ -631,7 +644,8 @@ class LyricsModule : Module() {
         val ex = player.eyeX
         val ey = player.eyeY
         val ez = player.eyeZ
-        return Floating(lines, startMs, reveal, ex + dx * d, ey + dy * d, ez + dz * d, yaw, pitch, ct).also { it.translation = tr }
+        return Floating(lines, startMs, reveal, ex + dx * d, ey + dy * d, ez + dz * d, yaw, pitch, ct)
+            .also { it.translation = sub; it.secondSub = forced }
     }
 
 
@@ -846,11 +860,22 @@ class LyricsModule : Module() {
     }
 
     /**
-     * 翻译：画在原文下面，字小一点、淡一点；按设置逐字出现、抖动，两个开关都关掉时整行一起淡入。
+     * 翻译 / 第二条字幕：画在原文下面，字小一点、淡一点；按设置逐字出现、抖动，两个开关都关掉时整行一起淡入。
      * 和原文用同一个位置和朝向，发光层也会画到。
+     *
+     * [always] = 这是同一时间一起出现的第二条字幕（不是翻译），不看 Translation 开关，颜色也跟着正文走。
      */
-    private fun drawTranslation(lines: List<String>, elapsedMs: Long, revealMs: Long, alphaMul: Float, top: Float, scale: Float) {
-        if (lines.isEmpty() || !translation.get()) return
+    private fun drawTranslation(
+        lines: List<String>,
+        elapsedMs: Long,
+        revealMs: Long,
+        alphaMul: Float,
+        top: Float,
+        scale: Float,
+        always: Boolean = false,
+    ) {
+        if (lines.isEmpty() || (!always && !translation.get())) return
+        val base = if (always) textRgb else translationRgb
         val smooth = smoothFont.get()
         val pen = DangoClient.gfx.text
         val lineH = 11f
@@ -874,11 +899,11 @@ class LyricsModule : Module() {
                         var x = -lineW / 2f
                         for (c in line) {
                             val w = charW(c)
-                            if (!c.isWhitespace()) drawGlyph(c, x, y, charRgb(x + lineW / 2f + w / 2f, lineW, translationRgb), alpha, smooth, !glowPass)
+                            if (!c.isWhitespace()) drawGlyph(c, x, y, charRgb(x + lineW / 2f + w / 2f, lineW, base), alpha, smooth, !glowPass)
                             x += w
                         }
                     } else {
-                        drawLine(line, -strW(line) / 2f, y, translationRgb, alpha, smooth, !glowPass)
+                        drawLine(line, -strW(line) / 2f, y, base, alpha, smooth, !glowPass)
                     }
                     y += lineH
                 }
@@ -893,7 +918,7 @@ class LyricsModule : Module() {
                 val lineW = strW(line)
                 var x = -lineW / 2f
                 for (c in line) {
-                    val rgb = charRgb(x + lineW / 2f + charW(c) / 2f, lineW, translationRgb)
+                    val rgb = charRgb(x + lineW / 2f + charW(c) / 2f, lineW, base)
                     val a: Float
                     val lift: Float
                     if (animate) {
@@ -1142,7 +1167,12 @@ class LyricsModule : Module() {
             val s = 0.03f * scale.value * (distance.value / 6.5f)
             world.push(rx, ry + lift, rz, yaw, pitch, s)
             drawAnimated(f.lines, songNow - f.startMs, f.revealMs, alphaMul, if (wordPop.get()) f.charTimes else null)
-            drawTranslation(f.translation, songNow - f.startMs, f.revealMs, alphaMul, f.lines.size * 11f / 2f + 2.5f, TRANSLATION_SCALE)
+            drawTranslation(
+                f.translation, songNow - f.startMs, f.revealMs, alphaMul,
+                f.lines.size * 11f / 2f + 2.5f,
+                if (f.secondSub) SECOND_SCALE else TRANSLATION_SCALE,
+                f.secondSub,
+            )
             world.pop()
         }
 
