@@ -1,5 +1,4 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
-import net.neoforged.moddevgradle.dsl.NeoForgeExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 
@@ -15,7 +14,7 @@ import java.util.Properties
  */
 plugins {
     id("net.fabricmc.fabric-loom") version "1.18-SNAPSHOT" apply false
-    id("net.neoforged.moddev") version "2.0.148" apply false
+    // 本机访问不到 maven.neoforged.net，这里只构建 fabric；要编 neoforge 时把这一行恢复（见 *.neoforge-backup）
     kotlin("jvm") version "2.3.21" apply false
     id("com.gradleup.shadow") version "9.2.2" apply false
 }
@@ -70,12 +69,6 @@ subprojects {
         isCanBeConsumed = false
     }
     configurations.getByName("implementation").extendsFrom(shade)
-
-    if (loader == "neoforge") {
-        extensions.configure<NeoForgeExtension> {
-            version = property("neoforge_version") as String
-        }
-    }
 
     dependencies {
         if (loader == "fabric") {
