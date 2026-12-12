@@ -45,6 +45,7 @@
 - **音源菜单多一项「MusicPlayer2」**：按 `M` 打开播放器，点右上角的音源按钮，三个在线音源下面多一条分隔线 +「MusicPlayer2」。左边绿点表示本机接口连通，右边小字是「已连接 / 未连接」。点一下就切回桌面播放器。
   （以前切不回去：内置播放器即使只是暂停，也算「正在播放」，一直占着那个位置，`external` 条件永远不成立。）
 - **歌词直接用播放器给的那份**：`/now` 返回 LRC 原文和翻译，按播放器报的进度对齐，不拿歌名去在线音源搜。搜不到的、离线的、标题乱写的（ASMR 那种）都能对上轴。
+- **同一时间的两条字幕一起显示**：ASMR 音声里两个人同时开口、或者 LRC 里一个时间标签下有两行的时候，播放器会把第二行塞进「翻译」字段。现在游戏里把它当**第二条字幕**：跟着这一句一起出来（字号 0.8 倍、同色），不受「Translation」开关影响 —— 和播放器的歌词板表现一致。
 - **控制键转发**：界面上的上一首 / 下一首 / 播放暂停 / 拖进度条，都变成往播放器发的 `/cmd` 请求，不会出现两边状态各说各话。
 - **3D 歌词、驾驶舱歌词、Song card、灵动岛**全部照常工作，只是数据来源换成了播放器。
 - 播放器没开、或者没在放歌的时候，自动退回原来的系统媒体控件（SMTC）通道，不报错、不卡界面。
@@ -60,9 +61,11 @@
 | `common/ui/.../module/impls/music/NeteaseMusicModule.kt` | 新增 `followMusicPlayer2()`：直连开关没开就打开，`probe()` 读到歌才停掉内置播放器。 |
 | `common/ui/.../module/impls/music/LyricsModule.kt` | `mp2:` 前缀的歌曲直接用桥里的 LRC，跳过在线搜索。 |
 | `common/ui/.../musicui/NowPlaying.kt`、`TrackMenu.kt`、`SettingsPage.kt` | `mp2:` 歌曲的封面、右键菜单、设置项显示。 |
+| `common/core/.../lyrics/LyricsProvider.kt` | `LyricLine` 加 `second`（同一时间的第二条字幕）；新增 `secondSubtitles()`：把播放器的 translate 挪到 second，顺手把没被合并的同时间行并成一句。 |
+| `common/ui/.../music/SideLyrics.kt` | 驾驶舱歌词同样显示第二条字幕（Settings 加 `second`，行高和折行跟着变）。 |
 | `common/core/.../lang/zh_cn.tsv` | 新增 5 条文案（英文按 key 反查，不用另加）。 |
 
-一共 10 个文件，+396 / −20。分支上还有一笔 `chore(build)` 只留 26.2-fabric（这台机器连不上 NeoForge 仓库），纯本机构建用，想合上游时丢掉这一笔就行。
+一共 12 个文件，+484 / −37。分支上还有一笔 `chore(build)` 只留 26.2-fabric（这台机器连不上 NeoForge 仓库），纯本机构建用，想合上游时丢掉这一笔就行。
 
 ## 怎么用
 
