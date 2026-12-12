@@ -127,15 +127,24 @@ object MusicPlayer {
 
     val active: Boolean get() = current != null && (state == State.PLAYING || state == State.PAUSED || state == State.LOADING)
 
-    // ---------------------------------------------------------------- 别的播放器（系统媒体）
+    // ---------------------------------------------------------------- 别的播放器（系统媒体 / MusicPlayer2）
 
     /** 自己没在放、别的播放器在放（设置里打开了"显示其它播放器"）：界面和 HUD 显示它，按钮也转给它 */
-    val external: Boolean get() = !active && SystemMedia.track != null
-    val shownTrack: NeteaseTrack? get() = if (external) SystemMedia.track else current
-    val shownState: State get() = if (external) (if (SystemMedia.playing) State.PLAYING else State.PAUSED) else state
-    val shownPositionMs: Long get() = if (external) SystemMedia.positionMs else positionMs
-    val shownDurationMs: Long get() = if (external) SystemMedia.durationMs else durationMs
-    val shownActive: Boolean get() = active || SystemMedia.track != null
+    val external: Boolean get() = !active && (MusicPlayer2Bridge.track != null || SystemMedia.track != null)
+    val shownTrack: NeteaseTrack? get() = if (external) extTrack else current
+    val shownState: State get() = if (external) (if (extPlaying) State.PLAYING else State.PAUSED) else state
+    val shownPositionMs: Long get() = if (external) extPositionMs else positionMs
+    val shownDurationMs: Long get() = if (external) extDurationMs else durationMs
+    val shownActive: Boolean get() = active || extTrack != null
+
+    /** MusicPlayer2 直连优先（有精确歌词），没连上时退回系统媒体 */
+    private val extTrack: NeteaseTrack? get() = MusicPlayer2Bridge.track ?: SystemMedia.track
+    private val extPlaying: Boolean
+        get() = if (MusicPlayer2Bridge.track != null) MusicPlayer2Bridge.playing else SystemMedia.playing
+    private val extPositionMs: Long
+        get() = if (MusicPlayer2Bridge.track != null) MusicPlayer2Bridge.positionMs else SystemMedia.positionMs
+    private val extDurationMs: Long
+        get() = if (MusicPlayer2Bridge.track != null) MusicPlayer2Bridge.durationMs else SystemMedia.durationMs
 
     // ---------------------------------------------------------------- 队列控制
 
@@ -350,7 +359,7 @@ object MusicPlayer {
     }
 
     fun next() {
-        if (external) return SystemMedia.next()
+        if (external) { if (MusicPlayer2Bridge.track != null) MusicPlayer2Bridge.next() else SystemMedia.next(); return }
         if (lockedByHost()) return
         if (party.canControl) return party.requestNext()
         val q = queue
@@ -371,7 +380,7 @@ object MusicPlayer {
     }
 
     fun prev() {
-        if (external) return SystemMedia.prev()
+        if (external) { if (MusicPlayer2Bridge.track != null) MusicPlayer2Bridge.prev() else SystemMedia.prev(); return }
         if (lockedByHost()) return
         if (party.canControl) return party.requestPrev()
         if (positionMs > 3000) {
@@ -388,7 +397,7 @@ object MusicPlayer {
     }
 
     fun togglePause() {
-        if (external) return SystemMedia.togglePause()
+        if (external) { if (MusicPlayer2Bridge.track != null) MusicPlayer2Bridge.togglePause() else SystemMedia.togglePause(); return }
         if (lockedByHost()) return
         // 一起听的成员：本地先生效，再告诉房主
         if (party.canControl && (state == State.PLAYING || state == State.PAUSED)) {
@@ -416,7 +425,7 @@ object MusicPlayer {
     }
 
     fun seek(ms: Long) {
-        if (external) return SystemMedia.seek(ms)
+        if (external) { if (MusicPlayer2Bridge.track != null) MusicPlayer2Bridge.seek(ms) else SystemMedia.seek(ms); return }
         if (audio == null) return
         if (lockedByHost()) return
         if (party.canControl) party.requestState(me.sorihiko.dango.party.PartyRequest.SEEK, ms.coerceIn(0L, max(0L, durationMs - 500)))

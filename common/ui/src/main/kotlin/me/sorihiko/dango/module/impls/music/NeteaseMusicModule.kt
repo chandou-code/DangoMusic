@@ -20,6 +20,7 @@ import me.sorihiko.dango.music.MusicPlayer
 import me.sorihiko.dango.music.NeteaseApi
 import me.sorihiko.dango.music.MusicSources
 import me.sorihiko.dango.music.MusicSource
+import me.sorihiko.dango.music.MusicPlayer2Bridge
 import me.sorihiko.dango.music.SystemMedia
 import me.sorihiko.dango.platform.Keys
 import me.sorihiko.dango.platform.allowedPlayerKey
@@ -40,6 +41,19 @@ class NeteaseMusicModule : Module() {
     fun selectSource(source: MusicSource) {
         musicSource.setValue(source.ordinal)
         MusicSources.selected = source
+    }
+
+    /**
+     * 切回 MusicPlayer2 播放：把直连开关打开（设置里关过也打开），停掉内置播放器。
+     * 返回它现在有没有在放歌 —— 没有的话界面不变，只提示一下。
+     */
+    fun followMusicPlayer2(): Boolean {
+        if (!musicPlayer2.get()) musicPlayer2.set(true)
+        MusicPlayer2Bridge.port = musicPlayer2Port.value
+        MusicPlayer2Bridge.enabled = enabled
+        if (!MusicPlayer2Bridge.probe()) return false
+        MusicPlayer.stop()
+        return true
     }
 
     @ModuleValue("Volume", "Playback volume")
@@ -145,6 +159,12 @@ class NeteaseMusicModule : Module() {
 
     @ModuleValue("Show sound rays", "Debug: draw the rays used to measure the room, and its numbers")
     private val envRays = BooleanValue(false)
+
+    @ModuleValue("Follow MusicPlayer2", "Show the song and lyrics MusicPlayer2 (the desktop player) is playing, straight from its local lyric file; the in-game buttons control it too")
+    private val musicPlayer2 = BooleanValue(true)
+
+    @ModuleValue("MusicPlayer2 port", "Local lyric bridge port; must match MusicPlayer2's setting (general/lyric_bridge_port)")
+    private val musicPlayer2Port = IntValue(1024, 65535, 18991)
 
     @ModuleValue("Show other players", "When Dango isn't playing, show the song from another app on Windows (Spotify, Apple Music…) with lyrics")
     private val systemMedia = BooleanValue(false)
@@ -330,6 +350,9 @@ class NeteaseMusicModule : Module() {
         // 别的播放器：开关变了才启动 / 关掉后台读取
         SystemMedia.enabled = enabled && systemMedia.get()
         SystemMedia.offsetMs = systemMediaOffset.value.toLong()
+        // MusicPlayer2 直连（读它本机的歌词接口）
+        MusicPlayer2Bridge.port = musicPlayer2Port.value
+        MusicPlayer2Bridge.enabled = enabled && musicPlayer2.get()
         // 放歌时（包括显示着的别的播放器在放）原版背景音乐让路；停了、暂停了，原版照常放
         try {
             DangoMusic.instance.platform.holdVanillaMusic(enabled && MusicPlayer.shownState == MusicPlayer.State.PLAYING)

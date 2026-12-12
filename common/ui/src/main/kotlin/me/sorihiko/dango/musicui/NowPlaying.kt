@@ -6,6 +6,7 @@ import me.sorihiko.dango.lyrics.LyricLine
 import me.sorihiko.dango.lyrics.Lyrics
 import me.sorihiko.dango.music.CoverCache
 import me.sorihiko.dango.music.MusicPlayer
+import me.sorihiko.dango.music.MusicPlayer2Bridge
 import me.sorihiko.dango.music.MusicScreen
 import me.sorihiko.dango.music.MusicSources
 import me.sorihiko.dango.music.NeteaseTrack
@@ -508,8 +509,12 @@ internal object NowLyrics {
         if (!pending.add(key)) return null
         worker.execute {
             try {
-                // 别的播放器放的、音源里配不上的歌：没有可查的 ID
-                val result = if (t.nativeId.startsWith(SystemMedia.PLACEHOLDER_PREFIX)) null else MusicSources.api(t.source).lyrics(t)
+                // 别的播放器放的、音源里配不上的歌：没有可查的 ID；MusicPlayer2 直连则用播放器自己的歌词
+                val result = when {
+                    t.nativeId.startsWith(MusicPlayer2Bridge.PREFIX) -> MusicPlayer2Bridge.lyricsFor(t)
+                    t.nativeId.startsWith(SystemMedia.PLACEHOLDER_PREFIX) -> null
+                    else -> MusicSources.api(t.source).lyrics(t)
+                }
                 if (cache.size > 60) cache.clear()
                 cache[key] = result ?: System.nanoTime()
             } catch (_: Exception) {

@@ -181,6 +181,11 @@ Reset	重置
 NetEase	网易云
 QQ Music	QQ 音乐
 Kugou	酷狗
+MusicPlayer2	MusicPlayer2
+Connected	已连接
+Offline	未连接
+Following MusicPlayer2	已切回 MusicPlayer2 播放
+MusicPlayer2 is not playing. Start a song in MusicPlayer2, then try again.	MusicPlayer2 现在没在放歌，先在它那里播一首再试一次。
 Music source	音乐来源
 Select a music provider	选择音乐平台
 Source unavailable. Please retry.	音乐来源暂时不可用，请重试。

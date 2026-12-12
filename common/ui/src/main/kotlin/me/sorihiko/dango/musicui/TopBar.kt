@@ -5,6 +5,7 @@ import me.sorihiko.dango.i18n.I18n
 import me.sorihiko.dango.DangoClient
 import me.sorihiko.dango.music.CoverCache
 import me.sorihiko.dango.music.MusicPlayer
+import me.sorihiko.dango.music.MusicPlayer2Bridge
 import me.sorihiko.dango.music.MusicScreen
 import me.sorihiko.dango.music.MusicSource
 import me.sorihiko.dango.music.MusicSources
@@ -350,9 +351,10 @@ internal class TopBar(private val screen: MusicScreen) {
 
     private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 
-    /** 完全展开时的菜单：在账号栏下面，右边对齐（三个音源 + 已登录时的分隔线和"退出登录"） */
+    /** 完全展开时的菜单：在账号栏下面，右边对齐（三个音源 + MusicPlayer2 + 已登录时的分隔线和"退出登录"） */
     private fun menuFull(): LayoutBounds {
-        val h = 8f + MusicSource.values().size * MENU_ITEM_H + (if (loggedIn(MusicSources.selected)) 9f + MENU_ITEM_H else 0f) + 8f
+        val h = 8f + MusicSource.values().size * MENU_ITEM_H + 6f + MENU_ITEM_H +
+            (if (loggedIn(MusicSources.selected)) 9f + MENU_ITEM_H else 0f) + 8f
         return LayoutBounds(accountRect.right - 200f, accountRect.bottom + 8f, 200f, h)
     }
 
@@ -400,6 +402,36 @@ internal class TopBar(private val screen: MusicScreen) {
             }
             y += MENU_ITEM_H
         }
+
+        // MusicPlayer2：桌面播放器直连。点了就把内置播放器停下来，界面 / HUD / 歌词改跟它走，
+        // 不然用内置音源放过歌以后就再也切不回桌面播放器了（内置播放器只要还停在"暂停"，
+        // 它就一直占着正在播放的位置）。右边小字是接口现在通不通。
+        y += 6f
+        val (mp2Row, mp2a) = rowAt(y)
+        val mp2Live = MusicPlayer2Bridge.track != null
+        val onMp2 = mp2Live && MusicPlayer.external
+        ctx.pushOpacity(mp2a)
+        ctx.drawShape(LayoutBounds(full.x + 12f, mp2Row.y - 6f, full.width - 24f, 1f), ShapeStyle(Color(1f, 1f, 1f, 0.08f), 0.5f))
+        if (onMp2) ui.card(mp2Row, RED.copy(a = 0.20f), 8f)
+        else if (interactive && ui.hover(mp2Row)) ui.card(mp2Row, Theme.CARD_HOVER, 8f)
+        if (mp2Live) ctx.drawShape(LayoutBounds(mp2Row.x + 10f, mp2Row.y + mp2Row.height / 2f - 3f, 6f, 6f), ShapeStyle(Theme.GREEN, 3f))
+        val mp2Hint = I18n.text(if (mp2Live) "Connected" else "Offline")
+        val mp2Label = I18n.text("MusicPlayer2")
+        val mp2Room = mp2Row.width - 24f - ui.width(mp2Hint, 9f) - 8f
+        ui.text(ui.trim(mp2Label, mp2Room, 12f, if (onMp2) Theme.FONT_SEMIBOLD else Theme.FONT_MEDIUM),
+            mp2Row.x + 24f, mp2Row.y + 9f, 12f, if (onMp2) Theme.TEXT_PRIMARY else Theme.TEXT_SECONDARY,
+            if (onMp2) Theme.FONT_SEMIBOLD else Theme.FONT_MEDIUM)
+        ui.text(mp2Hint, mp2Row.right - 10f - ui.width(mp2Hint, 9f), mp2Row.y + 10f, 9f,
+            if (mp2Live) Theme.TEXT_TERTIARY else Theme.TEXT_TERTIARY.copy(a = 0.6f))
+        ctx.popOpacity()
+        if (interactive) {
+            menuRects += mp2Row
+            ui.hits += mp2Row to {
+                menuOpen = false
+                screen.switchToMusicPlayer2()
+            }
+        }
+        y += MENU_ITEM_H
         if (loggedIn(current)) {
             val (row0, a) = rowAt(y + 9f)
             ctx.pushOpacity(a)

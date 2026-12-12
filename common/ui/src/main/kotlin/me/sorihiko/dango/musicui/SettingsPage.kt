@@ -296,7 +296,8 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
         fun lyricSwitch(k: String) = ly.all[k]?.second as? BooleanValue
 
         val player = Src(module,
-            deps = mapOf("envRain" to "envAudio", "envStrength" to "envAudio", "envRays" to "envAudio", "systemMediaOffset" to "systemMedia"),
+            deps = mapOf("envRain" to "envAudio", "envStrength" to "envAudio", "envRays" to "envAudio",
+                "systemMediaOffset" to "systemMedia", "musicPlayer2Port" to "musicPlayer2"),
             fmts = mapOf("volume" to ::percent, "envStrength" to ::percent, "systemMediaOffset" to { v: Any -> "${(v as IntValue).value} ms" }))
         player.left.remove("shuffle")   // 随机播放用播放栏上的按钮就够了，设置页不再显示（状态照样保存）
         player.left.remove("repeatOne") // 单曲循环同样通过播放栏控制
@@ -312,7 +313,7 @@ internal class SettingsPage(private val screen: MusicScreen, private val module:
         val playback = player.take(listOf("volume", "audioQuality", "normalize", "audioOutput"))
         val environment = player.take(listOf("envAudio", "envRain", "envStrength", "envRays"))
         // 别的播放器只在 Windows 10+ 读得到，其它系统不显示
-        val otherPlayers = player.take(listOf("systemMedia", "systemMediaOffset"))
+        val otherPlayers = player.take(listOf("musicPlayer2", "musicPlayer2Port", "systemMedia", "systemMediaOffset"))
             .takeIf { me.sorihiko.dango.music.SystemMedia.supported }
         val hotkeys = player.take()
         return listOf(

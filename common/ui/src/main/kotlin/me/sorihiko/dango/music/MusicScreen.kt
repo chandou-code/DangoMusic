@@ -134,6 +134,18 @@ class MusicScreen(
         go(Page.HOME)
     }
 
+    /**
+     * 音源菜单里点了 MusicPlayer2：内置播放器停下，界面 / HUD / 歌词改跟桌面播放器走。
+     * 内置播放器只要还停在暂停，它就占着"正在播放"，所以这里必须真的 stop 掉。
+     */
+    internal fun switchToMusicPlayer2() {
+        if (module.followMusicPlayer2()) {
+            Library.showTemporaryStatus(I18n.text("Following MusicPlayer2"), 3000L)
+        } else {
+            Library.showTemporaryStatus(I18n.text("MusicPlayer2 is not playing. Start a song in MusicPlayer2, then try again."), 5000L)
+        }
+    }
+
     internal fun go(p: Page) {
         tracks.clearFilter()
         ScreenState.page = p

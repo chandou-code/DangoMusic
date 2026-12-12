@@ -301,9 +301,14 @@ class LyricsModule : Module() {
         val track = s.track
         fetcher.execute {
             try {
+                // MusicPlayer2 直连：歌词就是播放器里那份 LRC（含翻译），不用去音源搜
                 // 别的播放器放的、音源里配不上的歌：没有可查的 ID
-                val result = if (track.nativeId.startsWith(me.sorihiko.dango.music.SystemMedia.PLACEHOLDER_PREFIX)) null
-                    else me.sorihiko.dango.music.MusicSources.api(track.source).lyrics(track)
+                val result = when {
+                    track.nativeId.startsWith(me.sorihiko.dango.music.MusicPlayer2Bridge.PREFIX) ->
+                        me.sorihiko.dango.music.MusicPlayer2Bridge.lyricsFor(track)
+                    track.nativeId.startsWith(me.sorihiko.dango.music.SystemMedia.PLACEHOLDER_PREFIX) -> null
+                    else -> me.sorihiko.dango.music.MusicSources.api(track.source).lyrics(track)
+                }
                 if (result == null) notFoundAt[key] = System.nanoTime() else notFoundAt.remove(key)
                 cache[key] = result ?: NotFound
             } catch (_: Exception) {

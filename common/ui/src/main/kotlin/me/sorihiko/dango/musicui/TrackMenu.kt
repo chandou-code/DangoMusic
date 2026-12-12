@@ -3,6 +3,7 @@ package me.sorihiko.dango.musicui
 import me.sorihiko.dango.DangoClient
 import me.sorihiko.dango.i18n.I18n
 import me.sorihiko.dango.music.MusicPlayer
+import me.sorihiko.dango.music.MusicPlayer2Bridge
 import me.sorihiko.dango.music.MusicSource
 import me.sorihiko.dango.music.MusicSources
 import me.sorihiko.dango.music.NeteaseTrack
@@ -96,7 +97,8 @@ internal class TrackMenu(private val ui: Ui) {
 
     /** 网页上能打开的歌曲地址；网易云和 QQ 音乐有，酷狗、云盘里的歌、别的播放器配不上的歌没有 */
     private fun linkOf(t: NeteaseTrack): String? {
-        if (t.cloud || t.nativeId.startsWith(SystemMedia.PLACEHOLDER_PREFIX)) return null
+        if (t.cloud || t.nativeId.startsWith(SystemMedia.PLACEHOLDER_PREFIX)
+            || t.nativeId.startsWith(MusicPlayer2Bridge.PREFIX)) return null
         return when (t.source) {
             MusicSource.NETEASE -> if (t.id > 0) "https://music.163.com/song?id=${t.id}" else null
             MusicSource.QQ -> if (t.nativeId.matches(Regex("[A-Za-z0-9]{1,64}"))) "https://y.qq.com/n/ryqq/songDetail/${t.nativeId}" else null
